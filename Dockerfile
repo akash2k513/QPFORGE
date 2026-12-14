@@ -16,7 +16,7 @@ COPY --from=web /web/dist ./src/main/resources/static
 RUN mvn -q -B -DskipTests package
 
 # ---- 3. small runtime image, not running as root ----
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 1001 --create-home app
 WORKDIR /app
