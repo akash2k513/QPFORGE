@@ -1,0 +1,50 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json,text/css,application/javascript,text/html
+  # Set FORWARD_HEADERS=native behind a trusted reverse proxy so rate limits see real client IPs.
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+  error:
+    include-message: never
+spring:
+  datasource:
+    # Default is a local H2 file (zero setup). For PostgreSQL set DB_URL, DB_USER and DB_PASSWORD.
+    url: ${DB_URL:jdbc:h2:file:./data/qpforge;AUTO_SERVER=TRUE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # "update" creates and extends tables automatically. Use "validate" once you manage the schema yourself.
+      ddl-auto: ${DDL_AUTO:update}
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 60MB
+qpforge:
+  gemini:
+    # Leave empty to run with the built-in sample generator.
+    api-key: ${GEMINI_API_KEY:}
+    model: ${QPFORGE_MODEL:gemini-3.8-flash}
+    # Optional second model to try if the first stays overloaded.
+    fallback-model: ${QPFORGE_FALLBACK_MODEL:}
+  security:
+    # Set a long random value (32+ chars) in production. If empty, a random key is made at startup
+    # and everyone has to sign in again after each restart.
+    jwt-secret: ${JWT_SECRET:}
+    access-minutes: 15
+    refresh-days: 7
+    # Must be true when the site is served over HTTPS.
+    cookie-secure: ${COOKIE_SECURE:false}
+    cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

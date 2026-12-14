@@ -1,0 +1,64 @@
+# Production-style stack: PostgreSQL + the QPForge app (+ optional HTTPS with Caddy).
+#   cp .env.example .env     (then edit it)
+#   docker compose up -d --build                   -> http://localhost:8080
+#   docker compose --profile https up -d --build   -> https://your-domain (set DOMAIN in .env)
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: qpforge
+      POSTGRES_USER: qpforge
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - qpforge-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qpforge -d qpforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    image: ${APP_IMAGE:-qpforge:local}   # set APP_IMAGE=ghcr.io/you/qpforge:latest to run the image built by CI
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/qpforge
+      DB_USER: qpforge
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (32+ random characters)}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      QPFORGE_MODEL: ${QPFORGE_MODEL:-gemini-3.8-flash}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      FORWARD_HEADERS: native
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    ports:
+      - "127.0.0.1:8080:8080"   # reachable only from this machine; Caddy (below) is the public entrance
+
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  qpforge-data:
+  caddy-data:
