@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. build the Spring Boot jar, with the React build packed inside ----
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY backend/pom.xml ./
 RUN mvn -q -B dependency:go-offline
